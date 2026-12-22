@@ -1,0 +1,25 @@
+name: macOS tests
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+        side: [change]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - if: matrix.side == 'base'
+        run: git checkout -q HEAD~2 -- Sources Tests
+      - run: ls -d /Applications/Xcode_26* && sudo xcode-select --switch /Applications/Xcode_26.2.app && swift --version
+      - run: swift build --build-tests -Xswiftc -Xfrontend -Xswiftc -solver-scope-threshold=100000000 -Xswiftc -Xfrontend -Xswiftc -solver-expression-time-threshold=900
+      - run: swift test --skip-build --filter 'HostedPlayback|NativeHosting|LayerHost|InlineEmoji|AboveNatives'
+      - if: success() || failure()
+        run: swift test --skip-build 2>&1 | tee full.log | grep -E 'error:|Executed|failed' | tail -80
+        shell: bash -eo pipefail {0}
